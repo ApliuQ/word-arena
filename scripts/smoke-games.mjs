@@ -2693,6 +2693,21 @@ async function check(name,[width,height,mobile],browser) {
       if (mode === 'runner') {
         assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/前方：跨栏/);
         assert.match(await evaluate(() => document.querySelector('.side-0 .runner-move').textContent),/前进 1 格/);
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=leap]',controlMethod);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('体力 1/2 · 越障冲刺'));
+      }
+      if (mode === 'fish') {
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=deep]',controlMethod);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.game-progress').textContent.includes('大鱼咬钩'));
+        await wait(buttonFor,0,true);
+        const action = await evaluate(() => document.querySelector('.resource-guide').textContent.includes('线紧') ? 'slack' : 'reel');
+        await use('.game-lane:first-child [data-resource=' + action + ']',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.game-progress').textContent.includes('4 / 5 条鱼'));
       }
       if (mode === 'board') assert.equal(await evaluate(() => document.querySelectorAll('.board-track .board-bonus').length),4);
       if (mode === 'maze') {
@@ -2709,6 +2724,14 @@ async function check(name,[width,height,mobile],browser) {
         await wait(buttonFor,1,true);
         assert.ok(await perform(1,true,'keyboard'));
         await wait(() => document.querySelector('.rope-status')?.textContent.startsWith('反超'));
+        await wait(buttonFor,1,true);
+        await use('.game-lane:nth-child(2) [data-resource=brace]',controlMethod);
+        assert.ok(await perform(1,true,'keyboard'));
+        await wait(() => document.querySelector('.game-lane:nth-child(2) .resource-guide').textContent.includes('已扎稳'));
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=power]',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('对手扎稳 · 拉动 1 格'));
       }
       assert.equal(await evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),true,'横向溢出');
       await evaluate(() => scrollTo(0,0));
