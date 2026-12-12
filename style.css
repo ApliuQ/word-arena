@@ -896,3 +896,74 @@ dialog::backdrop { background:#070923b8; }
   .screen-battle .battle-content, .result-title { animation:none; }
   .long-choices .shoot-options button.target-selected::after { animation:none; }
 }
+.duel-screen .battle-content { position:relative; isolation:isolate; }
+.duel-screen .duel-hud { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center;
+  gap:clamp(.25rem,2vw,1.7rem); }
+.duel-hud .fighter-header:nth-child(3) { flex-direction:row-reverse; text-align:right; }
+.duel-hud .fighter-header:nth-child(3) .fighter-tags { flex-direction:row-reverse; }
+.duel-hud .fighter-meta h2 { font-size:clamp(.9rem,2vw,1.55rem); }
+.duel-hud .fighter-tags { flex-wrap:wrap; gap:.14rem .5rem; }
+.duel-energy { color:var(--hero); }
+.duel-hud .hp { border-radius:2px; }
+.duel-hud .hp-fill { background:repeating-linear-gradient(118deg,transparent 0 13px,#ffffff38 14px 15px,transparent 16px 18px),
+  linear-gradient(90deg,#8c4055,#e77456); }
+.duel-hud .fighter-header:nth-child(3) .hp-fill { inset-inline:auto 0; background:repeating-linear-gradient(62deg,transparent 0 13px,#ffffff38 14px 15px,transparent 16px 18px),
+  linear-gradient(270deg,#22578c,#48a8cd); }
+.duel-hud .hp-fill.low { opacity:.78; }
+.duel-versus { transform:skew(-10deg); font-weight:1000; font-style:italic; color:#f8d790;
+  background:#171e3e; border:1px solid #63739b; padding:.2rem .42rem; }
+.duel-screen .game-board.illustrated-stage { display:block; border:0; background:none; padding:0; margin:0; }
+.duel-screen .arena-art.art-arena { border:0; border-radius:0; margin:0; background:none; }
+.duel-screen .arena-art.art-arena svg { width:100%; height:auto; }
+.duel-screen .battle-notice { position:absolute; inset-inline:0; top:43%; z-index:2; }
+.duel-screen .fighter-foot { grid-row:auto; }
+.duel-screen.local-arena .fighter { grid-template-rows:1fr auto; }
+.duel-screen .duel-help,.duel-rules { margin:.15rem 0; text-align:center; color:#c6cee4; font-size:.75rem; }
+.duel-rules { padding:.28rem; }
+.art-burst.duel-heal { color:#9bf4c4; }
+.art-burst.duel-block { color:#b3d6ff; }
+.duel-lobby { background:radial-gradient(ellipse at 50% 6rem,#303962a1,transparent 60%); }
+.duel-lobby .hero-figure { background:linear-gradient(110deg,#2d3458,#161f3b); border-radius:.8rem; padding:.35rem .75rem; }
+.duel-lobby .hero-figure .hero-large,.duel-lobby .hero-large { width:clamp(4.5rem,9vw,8rem); }
+.duel-rival { display:flex; align-items:center; justify-content:center; gap:.25rem; }
+.duel-rival .hero-art { width:2.2rem; margin:0; }
+.duel-cut-in { position:absolute; inset:18% 0 10%; display:flex; align-items:center; justify-content:center;
+  gap:clamp(.5rem,5vw,4rem); pointer-events:none;
+  background:repeating-linear-gradient(-12deg,transparent 0 26px,#cddaff30 27px 29px,transparent 30px),
+    linear-gradient(105deg,var(--hero),#17224c 70%);
+  font-size:clamp(1.55rem,6vw,5rem); font-weight:1000; letter-spacing:.08em;
+  text-shadow:.045em .06em #15152d; border-block:2px solid var(--hero); white-space:nowrap; }
+.duel-screen .arena-art.art-arena .duel-cut-in svg { width:auto; height:112%; max-width:44%; align-self:end;
+  filter:drop-shadow(0 0 1rem var(--hero)); }
+.duel-cut-in[data-side="1"] { flex-direction:row-reverse; background:repeating-linear-gradient(12deg,transparent 0 26px,#cddaff30 27px 29px,transparent 30px),
+    linear-gradient(-105deg,var(--hero),#17224c 70%); }
+@media (min-width:681px) {
+  .duel-screen .battle-content { display:grid; background:linear-gradient(#11182c,#242e53 46%,#111a37);
+    border:1px solid #5f6e94; border-radius:1.05rem; overflow:hidden; }
+  .duel-screen .duel-hud { position:absolute; inset:0 0 auto; padding:.55rem clamp(.7rem,2vw,2rem) .85rem; z-index:1;
+    background:linear-gradient(#111827e8,transparent); }
+  .duel-hud .hp { height:1.35rem; margin:.14rem 0; }
+  .duel-hud .fighter-meta > span { position:absolute; inset-inline-end:0; top:.1rem; font-size:.8rem; }
+  .duel-hud .fighter-meta { position:relative; }
+  .duel-hud .fighter-header:nth-child(3) .fighter-meta > span { inset-inline:auto auto; left:0; }
+  .duel-screen .game-board.illustrated-stage { min-height:240px; }
+  .duel-screen .arena-art.art-arena { min-height:240px; }
+  .duel-screen .arena-art.art-arena svg { height:clamp(250px,43vh,420px); }
+  .duel-screen .fight-grid { position:relative; align-items:stretch; margin:0 clamp(.5rem,2vw,1.6rem) .2rem; }
+  .duel-screen .fighter { background:#0c132ee8; border-radius:.7rem; padding:clamp(.35rem,1vw,.72rem); }
+  .duel-screen .question { background:transparent; border:0; padding:.2rem; }
+  .duel-screen .options button { background-color:#1a2948; }
+  .duel-screen .options button.correct { background-color:#235a49; }
+  .duel-screen .options button.incorrect { background-color:#682849; }
+  .duel-screen .turn-status,.duel-screen [data-next-turn] { margin-inline:.7rem; }
+}
+@media (max-width:680px) {
+  :is(.duel-screen,.duel-lobby) button { min-width:44px; min-height:44px; }
+  .duel-screen .battle-bar { flex-wrap:wrap; }
+  .duel-screen .duel-hud { padding-block:.18rem; gap:.25rem; }
+  .duel-screen .arena-art.art-arena { border-radius:.7rem; }
+  .duel-screen .arena-art.art-arena svg { height:clamp(120px,19vh,185px); }
+  .duel-screen .battle-notice { top:27%; }
+  .duel-screen .fighter-foot small { font-size:.66rem; }
+  .duel-screen .turn-status { font-size:.79rem; }
+}

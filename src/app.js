@@ -8,6 +8,7 @@ import {boardEffect, boardRoute, games, jumpPlatform, scoreRoundSeconds, SideGam
 import {curriculumKey, gradeLabel, gradeStages, gradeSubjects, loadCurriculum, loadGrade, subjects, validCurriculum} from './curriculum.js';
 import {portrait} from './portraits.js';
 import {arenaArt} from './arena-art.js';
+import {duelFinisher,duelPortrait} from './duel-art.js';
 
 const app = document.getElementById('app');
 let settings = getSettings(), dispose = () => {}, route = '', draftDirty = false, arena = 'word', game = 'arena';
@@ -203,9 +204,9 @@ function setSetupStep(step) {
   setupStep = step;
   go('setup',step ? 'step=heroes' : '');
 }
-function heroArt(hero, large = false) {
+function heroArt(hero, large = false, duel = false) {
   return el('div',{class:'hero-art' + (large ? ' hero-large' : ''),style:'--hero:' + hero.color,'aria-hidden':true},
-    portrait(hero.id));
+    duel ? duelPortrait(hero,large) : portrait(hero.id));
 }
 function showGuide() {
   dialog('新手指南',(body,close) => {
@@ -566,8 +567,9 @@ function dialog(title, render) {
 }
 function selectHero(label, id, onSelect) {
   const initial = heroFor(id);
-  const title = el('h3',null,initial.name);
-  const figure = el('div',{class:'hero-figure'},heroArt(initial),title);
+  const heroCard = hero => [heroArt(hero,game === 'arena',game === 'arena'),el('div',null,el('h3',null,hero.name),
+    game === 'arena' ? el('small',{class:'muted'},hero.academy + ' · 必杀：' + duelFinisher(hero)) : null)];
+  const figure = el('div',{class:'hero-figure'},heroCard(initial));
   const choices = el('div',{class:'hero-choices'});
   const select = group => {
     choices.replaceChildren(tabs([...academies,rewardHeroes[0].academy],group,select),
@@ -576,7 +578,7 @@ function selectHero(label, id, onSelect) {
         const pick = () => {
           id = h.id;
           onSelect(id);
-          figure.replaceChildren(heroArt(h),el('h3',null,h.name));
+          figure.replaceChildren(...heroCard(h));
           select(group);
         };
         return button([h.icon,' ',h.name,locked ? ' · ' + h.cost + ' 金币' : ''],() => {
@@ -591,6 +593,7 @@ function selectHero(label, id, onSelect) {
 }
 function setup(screen) {
   const isWord = customWords();
+  if (game === 'arena') screen.classList.add('duel-lobby');
   screen.append(header(arenaName() + ' · ' + (setupStep ? '选择英雄' : '对战设置'),
     () => setupStep ? setSetupStep(0) : go('home')));
   let chosen = isWord ? listFor(settings.listId) || allLists()[0] : null;
@@ -651,7 +654,8 @@ function setup(screen) {
     }
     const hero = heroFor(botHero);
     const records = getRecords(saveKey());
-    opponent.replaceChildren(filters,el('div',{class:'panel'},el('h2',null,'电脑 · ' + hero.name),heroArt(hero),
+    opponent.replaceChildren(filters,el('div',{class:'panel'},el('h2',null,'电脑 · ' + hero.name),heroArt(hero,game === 'arena',game === 'arena'),
+      game === 'arena' ? el('p',{class:'muted'},hero.academy + ' · 必杀：' + duelFinisher(hero)) : null,
       button('换一个',() => {chooseBot(); drawOpponent();}),
       el('div',{class:'difficulty'},difficulties.map(item => {
         return button([el('strong',null,item.name),el('span',null,item.description),
@@ -744,6 +748,7 @@ async function begin(list, kind, bot, hero2, name2, level, daily, returnHash) {
 }
 function levels(screen) {
   const isWord = customWords();
+  if (game === 'arena') screen.classList.add('duel-lobby');
   const progress = getProgress(saveKey());
   if (campaignPage < 0) campaignPage = Math.floor((progress.unlocked - 1) / chapterSize);
   const playable = isWord ? allLists().filter(l => canPlay(l.words)) : [];
@@ -761,7 +766,7 @@ function levels(screen) {
   const left = el('div',{class:'panel campaign-tools'},
     isWord ? picker('闯关词表',playable.map(l => [l.id,l.name]),list.id,listId => {store({listId}); paint();}) :
       numberFormat() ? mathFormatPicker() : el('p',null,contents()),
-    el('div',{class:'level-avatar'},heroArt(heroFor(settings.hero1)),button('更换英雄',() => {
+    el('div',{class:'level-avatar'},heroArt(heroFor(settings.hero1),false,game === 'arena'),button('更换英雄',() => {
       dialog('选择闯关英雄',(body,close) => {
         let selected = settings.hero1;
         body.append(selectHero('玩家一',selected,id => {selected = id;}),
@@ -773,13 +778,15 @@ function levels(screen) {
     const locked = level > progress.unlocked, stars = progress.stars[level] || 0;
     const next = level === progress.unlocked && !stars;
     const difficulty = levelProfile(level);
-    return button([el('strong',null,'第 ' + level + ' 关'),level % chapterSize === 0 ? el('small',{class:'pill'},'首领关') : null,
+    const i = (level - 1) % heroes.length;
+    const hero = heroes[i].id === settings.hero1 ? heroes[(i + 25) % heroes.length] : heroes[i];
+    return button([el('strong',null,'第 ' + level + ' 关'),
+      game === 'arena' ? el('small',{class:'duel-rival'},heroArt(hero,false,true),hero.name) : null,
+      level % chapterSize === 0 ? el('small',{class:'pill'},'首领关') : null,
       next ? el('small',{class:'level-next'},'推荐下一关') : null,
       el('small',null,'电脑正确率约 ' + pct(difficulty.accuracy)),
       !isWord && !grade ? el('small',null,contents(level)) : null,
       el('span',{class:'stars'},locked ? '🔒 未解锁' : '★'.repeat(stars) + '☆'.repeat(3 - stars))],() => {
-      const i = (level - 1) % heroes.length;
-      const hero = heroes[i].id === settings.hero1 ? heroes[(i + 25) % heroes.length] : heroes[i];
       begin(list,'campaign',difficulty,hero.id,'第 ' + level + ' 关 · ' + hero.name,level);
     },{class:'level' + (locked ? ' locked' : next ? ' level-current' : ''),disabled:locked});
   });
@@ -827,6 +834,7 @@ function wrongBook(words,title) {
   });
 }
 function lists(screen) {
+  screen.classList.add('duel-lobby');
   const args = new URLSearchParams(location.hash.split('?')[1] || '');
   const back = () => {
     if (draftDirty && !confirm('放弃未保存的修改？')) return;
@@ -1220,7 +1228,8 @@ function battle(screen) {
   const sceneChoices = ['shoot','mole','balloon','fish','maze'].includes(match.game);
   if (sceneChoices) screen.classList.add('scene-duel');
   const scene = mini ? gameBoard(match,engine) : null;
-  const art = arenaArt(match.game);
+  if (!mini) screen.classList.add('duel-screen');
+  const art = arenaArt(match.game,match.heroes);
   const {config:rules} = match;
   const {maxHp,superCharge} = rules;
   const overlay = el('div',{class:'battle-overlay'});
@@ -1284,11 +1293,12 @@ function battle(screen) {
   }
   const pauseButton = button('暂停',pause,{'aria-label':'暂停对战（空格或 Escape）'});
   const sides = match.heroes.map((hero,side) => {
-    const art = heroArt(hero);
+    const art = heroArt(hero,false,!mini);
     const hp = el('div',{class:'hp-fill'});
     const hpLabel = el('strong',{class:'hp-label'});
     const shield = el('span',{class:'shields'});
     const combo = el('span',{class:'combo'});
+    const energy = mini ? null : el('span',{class:'duel-energy'});
     const feedback = el('p',{class:'feedback','aria-live':'polite'});
     const runnerMove = game === 'runner' ? el('p',{class:'runner-move',hidden:true,'aria-live':'polite'}) : null;
     const prompt = el('div',{class:game === 'match' ? 'prompt pair-prompts' : 'prompt',tabindex:turns ? -1 : null});
@@ -1306,13 +1316,15 @@ function battle(screen) {
       computer ? null : el('div',{class:'number-buttons'},numberButtons));
     const guide = el('small',null,computer ? '电脑自动答题' : '');
     const superMove = button('必杀技',() => playEvent(engine.super(side,performance.now())),{class:'super',disabled:true});
-    const panel = el('section',{class:'fighter side-' + side,style:'--hero:' + hero.color,hidden:turns && side !== engine.turn},
-      el('div',{class:'fighter-header'},art,el('div',{class:'fighter-meta'},
-        el('h2',null,match.names[side]),el('span',null,hero.name),mini ? null : el('div',{class:'hp',role:'meter','aria-label':'生命值','aria-valuemin':0,'aria-valuemax':maxHp},hp,hpLabel),
-        el('div',{class:'fighter-tags'},mini ? null : shield,combo))),
+    const heading = el('div',{class:'fighter-header',style:'--hero:' + hero.color},art,el('div',{class:'fighter-meta'},
+      el('h2',null,match.names[side]),el('span',null,hero.name),mini ? null : el('div',{class:'hp',role:'meter','aria-label':'生命值','aria-valuemin':0,'aria-valuemax':maxHp},hp,hpLabel),
+      el('div',{class:'fighter-tags'},mini ? null : shield,energy,combo)));
+    const panel = el('section',{class:'fighter side-' + side,style:'--hero:' + hero.color,hidden:turns && side !== engine.turn,
+      'aria-label':mini ? null : match.names[side] + '答题区'},
+      mini ? heading : null,
       el('section',{class:'question'},el('div',{class:'question-meta'},retry,clock),prompt,choices,keypad,feedback,runnerMove),
       el('div',{class:'fighter-foot'},mini ? null : superMove,guide));
-    return {panel,art,hp,hpLabel,shield,combo,feedback,prompt,clock,retry,choices,options,
+    return {panel,heading,art,hp,hpLabel,shield,energy,combo,feedback,prompt,clock,retry,choices,options,
       keypad,numberInput,numberButtons,guide,superMove,runnerMove,question:null,phase:null};
   });
   const bar = el('header',{class:'bar battle-bar'},pauseButton,
@@ -1340,13 +1352,14 @@ function battle(screen) {
     scene.board.classList.add('illustrated-stage');
     scene.board.querySelector('.game-heading').after(art.stage);
   }
-  const fight = el('div',{class:'battle-content'},scene?.board ?? arenaStage,
+  const hud = mini ? null : el('div',{class:'duel-hud'},sides[0].heading,el('span',{class:'duel-versus','aria-hidden':'true'},'VS'),sides[1].heading);
+  const fight = el('div',{class:'battle-content'},hud,scene?.board ?? arenaStage,
+    mini ? null : notice,
     turns ? el('div',{class:'turn-status'},turnStatus,turnHp) : null,help,
     timedDuel ? el('p',{class:'narrow-duel-tip'},'长题可横屏并排作答。') : null,
     el('div',{class:'fight-grid' + (match.bot ? ' duel-bot' : turns ? ' duel-turns' : '')},sides.map(side => side.panel)),
-    turns ? nextTurn : null);
+    turns ? nextTurn : null,mini ? null : el('p',{class:'duel-rules'},'连对提高伤害 · 答错给对手回血 · 三连可放必杀'));
   screen.append(bar);
-  if (!mini) screen.append(notice);
   screen.append(fight,overlay);
   function render(now) {
     art?.update(engine);
@@ -1371,6 +1384,7 @@ function battle(screen) {
       ui.shield.textContent = '◆'.repeat(player.shields);
       ui.combo.textContent = player.combo >= 2 ? '连击 ×' + player.combo : '';
       const meter = '●'.repeat(player.charge) + '○'.repeat(superCharge - player.charge);
+      if (ui.energy) ui.energy.textContent = '能量 ' + meter;
       ui.superMove.textContent = (player.charge === superCharge ? '释放必杀 ' : '必杀蓄力 ') + meter;
       ui.superMove.disabled = mini || !engine.canUseSuper(i) || computer;
       ui.clock.textContent = player.phase === 'done' ? '答题结束' : player.limitMs && q
@@ -1473,7 +1487,7 @@ function battle(screen) {
       from.art.animate([{transform:'scale(1)'},{transform:'scale(1.24)'},{transform:'scale(1)'}],{duration:400});
       to.panel.animate([{transform:'translateX(0)'},{transform:'translateX(5px)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:260});
     }
-    notice.textContent = event.shield ? '护盾挡住致命一击！' : event.type === 'super' ? '必杀技！ −' + event.damage :
+    notice.textContent = event.shield ? '护盾挡住致命一击！' : event.type === 'super' ? duelFinisher(match.heroes[event.side]) + '！ −' + event.damage :
       event.damage ? '伤害 −' + event.damage : event.heal ? '对手回复 +' + event.heal : '';
     if (notice.textContent && !reduced) notice.animate([{opacity:1},{opacity:0}],{duration:640,fill:'forwards'});
     if (engine.status === 'ko' && !koTimer) {
@@ -1587,7 +1601,7 @@ function result(screen) {
         player.accuracy === 1 ? '全对，太强了！' : '没有错题可回顾。');
   };
   const cards = summary.players.map((player,i) => el('section',{class:'panel stats'},
-    heroArt(match.heroes[i]),el('h2',null,match.names[i]),el('dl',null,stats(player).map(([label,val]) =>
+    heroArt(match.heroes[i],false,match.game === 'arena'),el('h2',null,match.names[i]),el('dl',null,stats(player).map(([label,val]) =>
       el('div',null,el('dt',null,label),el('dd',null,val)))),el('h3',null,match.isWord ? '这局错的词' : '这局的错题'),review(player)));
   screen.append(header(match.name + ' · ' + games[game].name + '结果',() => returnHomeAfterMatch(match)),
     el('div',{class:'result-title'},el('h2',null,title),
