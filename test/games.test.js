@@ -187,6 +187,40 @@ test('拔河两侧拉力可抵消，赛车先到终点获胜',() => {
   assert.equal(race.summary().winner,0);
 });
 
+test('赛车直道喷氮、弯道漂移补氮，喷氮答错也会消耗资源',() => {
+  const race = game('race');
+  assert.deepEqual(race.racePlan(0),{curve:false,drift:false,boost:false,advance:10});
+  race.selectResource(0,'boost');
+  play(race,0,200);
+  assert.equal(race.state[0].progress,22);
+  assert.equal(race.state[0].nitro,0);
+  assert.equal(race.racePlan(0).curve,true);
+  race.selectResource(0,'boost');
+  assert.equal(race.state[0].gear,'steady');
+  race.selectResource(0,'drift');
+  assert.equal(race.racePlan(0).advance,16);
+  play(race,0,300);
+  assert.equal(race.state[0].progress,38);
+  assert.equal(race.state[0].nitro,1);
+  race.selectResource(0,'boost');
+  assert.ok(race.racePlan(0).advance < race.racePlan(0,'steady').advance);
+  play(race,0,400,false);
+  assert.equal(race.state[0].progress,38);
+  assert.equal(race.state[0].nitro,0);
+  assert.equal(race.state[1].nitro,1);
+});
+
+test('赛车电脑在直道用氮气，在弯道会切到漂移',() => {
+  const bot = {accuracy:.9,minMs:1000,maxMs:2000};
+  const race = new SideGame(words,{timePerQuestion:0,feedbackMs:0},bot,'race',() => .5);
+  race.start(100);
+  assert.equal(race.state[1].gear,'boost');
+  play(race,1,200);
+  assert.equal(race.state[1].gear,'drift');
+  play(race,1,300);
+  assert.equal(race.state[1].nitro,1);
+});
+
 test('打地鼠局时独立于每题时间，暂停不计时，时间到不收答案',() => {
   const mole = game('mole');
   play(mole,0,200,true);

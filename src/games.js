@@ -6,7 +6,7 @@ export const games = {
   dig:{name:'挖宝藏',icon:'',rule:'数字只数上下左右的宝石。选地块，答对才挖；找齐三颗或 75 秒到时按宝石数结算。'},
   tug:{name:'拔河',icon:'🪢',rule:'答对拉绳，夺下胜利旗'},
   mole:{name:'打地鼠',icon:'🐹',rule:'在局时内点中正确的地鼠得分（默认 45 秒）'},
-  race:{name:'赛车',icon:'🏎️',rule:'答对加速，先到终点获胜'},
+  race:{name:'赛车',icon:'🏎️',rule:'选挡位再答题：弯道漂移补氮气，直道用氮气冲刺。先到终点获胜。'},
   shoot:{name:'飞机射击',icon:'✈️',rule:'选中正确目标开火，击落六架得胜'},
   maze:{name:'迷宫寻路',icon:'🧭',rule:'方向每题打乱，答对才前进；岔口可选补给或地图'},
   stack:{name:'叠高塔',icon:'🧱',rule:'选好落点再答题，方块重心落在下层内才站稳；叠满八层获胜'},
@@ -53,6 +53,7 @@ export class SideGame extends Battle {
     const seconds = scoreRoundSeconds[mode];
     this.duration = mode === 'dig' ? 75000 : seconds ? (this.config.roundSeconds || seconds) * 1000 : 0;
     this.state = [0,1].map(() => ({progress:0,lives:3,opened:[]}));
+    if (mode === 'race') for (const state of this.state) Object.assign(state,{nitro:1,gear:'steady'});
     if (mode === 'snake') for (const state of this.state) Object.assign(state,{head:0,body:[0]});
     if (mode === 'runner') for (const state of this.state) state.checkpoint = 0;
     if (mode === 'defense') for (const state of this.state) Object.assign(state,{towers:0,clears:0});
@@ -119,8 +120,16 @@ export class SideGame extends Battle {
       answer:pairOrder.indexOf(pairIndex),available:pairOrder.flatMap((i,j) => i >= pairIndex ? [j] : [])};
   }
   nextStride(side,combo = this.players[side].combo) {
-    const {progress} = this.state[side];
-    return Math.min(this.target - progress,10 + 2 * Math.min(combo,5));
+    return this.racePlan(side,this.state[side].gear,combo).advance;
+  }
+  racePlan(side,gear = this.state[side].gear,combo = this.players[side].combo) {
+    const {progress,nitro} = this.state[side];
+    const curve = progress % 40 >= 20;
+    const drift = gear === 'drift';
+    const boost = gear === 'boost' && nitro > 0;
+    const adjustment = drift ? (curve ? 4 : -4) : boost ? (curve ? -4 : 12) : 0;
+    const advance = Math.min(this.target - progress,10 + 2 * Math.min(combo,5) + adjustment);
+    return {curve,drift,boost,advance};
   }
   jumpPlan(side,choice = this.state[side].jumpChoice ?? 'short') {
     const {progress} = this.state[side];
@@ -136,6 +145,12 @@ export class SideGame extends Battle {
   deal(side,now) {
     super.deal(side,now);
     if (this.mode === 'dig' && side === 1 && this.bot) this.state[side].digChoice = this.digBotTarget(side);
+    if (this.mode === 'race') {
+      const state = this.state[side];
+      const {curve} = this.racePlan(side,'steady');
+      state.gear = side === 1 && this.bot ? curve ? 'drift' :
+        state.nitro && (this.bot.accuracy >= .7 || state.progress + 22 >= this.target) ? 'boost' : 'steady' : 'steady';
+    }
     if (this.mode !== 'jump') return;
     const state = this.state[side];
     state.jumpChoice = 'short';
@@ -219,12 +234,21 @@ export class SideGame extends Battle {
   selectResource(side,choice) {
     if (this.status !== 'fighting' || this.players[side].phase !== 'answering') return;
     const state = this.state[side];
+    if (this.mode === 'race' && (side !== 1 || !this.bot) &&
+        (choice === 'steady' || choice === 'drift' || choice === 'boost' && state.nitro)) state.gear = choice;
     if (this.mode === 'snake' && Object.hasOwn(snakeDirections,choice)) state.snakeChoice = choice;
     if (this.mode === 'defense' && (choice === 'tower' || (choice === 'repair' && state.lives < 3))) state.defenseChoice = choice;
   }
   onCorrect(side) {
     const state = this.state[side], combo = this.players[side].combo;
-    if (this.mode === 'race') state.progress += this.nextStride(side,combo - 1);
+    if (this.mode === 'race') {
+      const {curve,drift,boost,advance} = this.racePlan(side,state.gear,combo - 1);
+      state.progress += advance;
+      if (boost) state.nitro--;
+      if (drift && curve) state.nitro = Math.min(2,state.nitro + 1);
+      state.raceMove = (drift ? curve ? '漂移补氮' : '直道漂移减速' :
+        boost ? curve ? '弯道冲刺打滑' : '氮气冲刺' : '正常加速') + ' · +' + advance + '%';
+    }
     if (this.mode === 'jump') {
       const {steps,platform,landingCost} = this.jumpPlan(side);
       const bonus = platform === 'bonus' && state.lives < 3 ? 1 : 0;
@@ -313,6 +337,11 @@ export class SideGame extends Battle {
   }
   onMiss(side,timeout) {
     const state = this.state[side];
+    if (this.mode === 'race') {
+      const {boost} = this.racePlan(side);
+      if (boost) state.nitro--;
+      state.raceMove = (timeout ? '错过换挡时机' : '赛车减速') + (boost ? ' · 消耗 1 格氮气' : '');
+    }
     if (this.mode === 'maze' && --state.lives === 0) this.finish(1 - side);
     if (this.mode === 'jump') {
       const lost = Math.min(state.lives,this.jumpPlan(side).miss);

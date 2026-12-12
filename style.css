@@ -302,6 +302,8 @@ small,.muted { color:var(--muted); }
 .resource-actions button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); }
 .resource-actions button.unsafe { color:#ffc2b6; }
 .resource-actions button:disabled { opacity:.65; }
+.game-race .resource-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.14rem; }
+.game-race .resource-actions button { min-height:44px; }
 .game-runner .game-field { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:.12rem; align-items:end; text-align:center; font-size:clamp(.55rem,1.5vw,1rem); }
 .game-runner .game-field span { border-block-end:3px solid #70617f; padding-block:.2rem; }
 .game-runner .game-field .scored { border-color:#78dfad; }
