@@ -2605,6 +2605,11 @@ async function check(name,[width,height,mobile],browser) {
         await use('.game-lane:first-child .stack-choices button:last-child',controlMethod);
         await wait(() => document.querySelector('.game-lane:first-child .stack-preview').style.getPropertyValue('--block-shift') === '16%');
       }
+      if (mode === 'match') {
+        const last = '.side-0 [data-pair]:last-child';
+        await use(last,controlMethod);
+        await wait(selector => document.querySelector(selector)?.matches('.pair-active'),last);
+      }
       if (mode === 'snake') {
         const lane = '.game-lane:first-child';
         assert.match(await evaluate(lane => document.querySelector(lane + ' [data-resource=up]').textContent,lane),/碰墙/);
@@ -2618,6 +2623,10 @@ async function check(name,[width,height,mobile],browser) {
       }
       assert.ok(await perform(0,true,'touch'));
       await wait(submitted,0,mode);
+      if (mode === 'match') {
+        await wait(() => document.querySelector('.side-0 [data-pair]:last-child[hidden]'));
+        assert.equal(await evaluate(() => document.querySelector('.side-0 [data-pair="0"]').hidden),false);
+      }
       if (mode === 'dig') assert.equal(await evaluate(() => document.querySelectorAll('.game-lane:first-child .dug.dig-clue').length),1);
       if (mode === 'stack') assert.equal(await evaluate(() => document.querySelector('.game-lane:first-child .scored').style.getPropertyValue('--block-shift')),'16%');
       if (mode === 'fish') assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/咬钩/);

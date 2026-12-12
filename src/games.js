@@ -12,7 +12,7 @@ export const games = {
   stack:{name:'叠高塔',icon:'🧱',rule:'选好落点再答题，方块重心落在下层内才站稳；叠满八层获胜'},
   fish:{name:'钓鱼',icon:'🎣',rule:'浅钓每题一条；深水先钩鱼，线紧要放线，线松要收竿。成功算三条，失误脱钩。先到五条。'},
   blitz:{name:'限时快问快答',icon:'⚡',rule:'在局时内每答对一题得一分（默认 30 秒）'},
-  match:{name:'答题连连看',icon:'🧩',rule:'为高亮题目找到配对的答案，消除两组卡片获胜'},
+  match:{name:'答题连连看',icon:'🧩',rule:'可先挑任意未消除的题卡，再找答案配对；消完两组获胜。'},
   board:{name:'大富翁棋盘',icon:'🎲',rule:'答对再掷骰；补给格多走一步，岔口可选稳路或快线'},
   balloon:{name:'气球爆破',icon:'🎈',rule:'稳爆立刻得分；攒串多一点但暂不计分，下一题稳爆才入账，答错整串清零。'},
   snake:{name:'答题贪吃蛇',icon:'🐍',rule:'先选安全方向再答题；碰墙、碰身体或吃错，缩短一节'},
@@ -101,7 +101,7 @@ export class SideGame extends Battle {
     }
     if (this.mode !== 'match') return super.nextQuestion(side);
     const state = this.state[side];
-    if (!state.pairs || state.pairIndex === state.pairs.length) {
+    if (!state.pairs || state.matchedPairs.size === state.pairs.length) {
       const pairs = [];
       const prompts = new Set(), answers = new Set();
       for (let attempt = 0; attempt < 12 && pairs.length < 4; attempt++) {
@@ -118,10 +118,21 @@ export class SideGame extends Battle {
       state.pairs = pairs;
       state.pairOrder = shuffle(pairs.length,this.rng);
       state.pairIndex = 0;
+      state.matchedPairs = new Set();
     }
-    const {pairs,pairOrder,pairIndex} = state;
+    return this.pairQuestion(side);
+  }
+  pairQuestion(side) {
+    const {pairs,pairOrder,pairIndex,matchedPairs} = this.state[side];
     return {...pairs[pairIndex],options:pairOrder.map(i => pairs[i].label),optionImages:pairOrder.map(i => pairs[i].image),
-      answer:pairOrder.indexOf(pairIndex),available:pairOrder.flatMap((i,j) => i >= pairIndex ? [j] : [])};
+      answer:pairOrder.indexOf(pairIndex),available:pairOrder.flatMap((i,j) => matchedPairs.has(i) ? [] : [j])};
+  }
+  selectPair(side,index) {
+    const player = this.players[side], state = this.state[side];
+    if (this.mode !== 'match' || this.status !== 'fighting' || player.phase !== 'answering' ||
+        side === 1 && this.bot || !state.pairs[index] || state.matchedPairs.has(index)) return;
+    state.pairIndex = index;
+    player.question = this.pairQuestion(side);
   }
   nextStride(side,combo = this.players[side].combo) {
     return this.racePlan(side,this.state[side].gear,combo).advance;
@@ -374,7 +385,11 @@ export class SideGame extends Battle {
           fishChoice === 'slack' ? '放线过多，鱼脱钩了' : '还没选动作，鱼脱钩了';
       }
     }
-    if (this.mode === 'match' && ++state.pairIndex === state.pairs.length) state.progress++;
+    if (this.mode === 'match') {
+      state.matchedPairs.add(state.pairIndex);
+      if (state.matchedPairs.size === state.pairs.length) state.progress++;
+      else state.pairIndex = state.pairs.findIndex((_,i) => !state.matchedPairs.has(i));
+    }
     if (this.mode === 'board') {
       const die = 1 + Math.floor(this.rng() * 6);
       const fork = this.forkOptions(side).length && state.forkChoice;
