@@ -172,7 +172,7 @@ node scripts/smoke-games.mjs /path/to/screenshots
 
 **简介：** 将题目和答案逐一配对。
 
-**玩法：** 为标注「待配对」的牌找对应答案。错配时给出原牌答案并保留原牌；消完两组获胜。
+**玩法：** 可以先选任意未消除的题卡，再选对应答案。错配时给出原牌答案并保留原牌；消完两组获胜。
 
 <img src="docs/screenshots/match.webp" width="360" alt="答题连连看实测游戏画面">
 

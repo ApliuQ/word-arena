@@ -333,6 +333,21 @@ test('连连看保留错配的卡片，消除的选项不可再次作答',() => 
   assert.equal(engine.summary().players[0].missed.length,1);
 });
 
+test('连连看允许先配最后一张卡，不会消除前面未选的题卡',() => {
+  const engine = game('match');
+  const start = engine.players[0].started;
+  const last = engine.state[0].pairs.length - 1;
+  engine.selectPair(0,last);
+  assert.equal(engine.players[0].started,start);
+  assert.equal(engine.players[0].question.prompt,engine.state[0].pairs[last].prompt);
+  const {answer} = engine.players[0].question;
+  play(engine,0,200);
+  assert.equal(engine.state[0].pairIndex,0);
+  assert.equal(engine.players[0].question.available.includes(answer),false);
+  engine.selectPair(0,last);
+  assert.equal(engine.state[0].pairIndex,0);
+});
+
 test('棋盘答对才掷骰，最后一步不会越过终点',() => {
   const engine = game('board');
   play(engine,0,200,false);

@@ -319,10 +319,10 @@ small,.muted { color:var(--muted); }
 .runner-options button { border-block-end:4px solid #987cce; }
 .defense-options button { border-block-start:4px solid #8eb2dd; }
 .prompt.pair-prompts:not(:empty) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; font-size:clamp(.8rem,2vw,1.1rem); }
-.pair-prompts span { padding:.32rem; border:1px solid #536086; border-radius:.32rem; color:#c0c9e0; overflow-wrap:anywhere; }
+.pair-prompts button { min-height:44px; padding:.32rem; border:1px solid #536086; border-radius:.32rem; color:#c0c9e0; overflow-wrap:anywhere; }
 .pair-prompts .pair-active { border-color:#f8d978; color:#f8d978; }
 .pair-prompts .pair-active::before { content:'待配对' / ''; display:block; color:#f8d978; font-size:.73em; }
-.pair-prompts span[hidden], .match-options button[hidden] { display:block; visibility:hidden; }
+.pair-prompts button[hidden], .match-options button[hidden] { display:block; visibility:hidden; }
 .shoot-options button.correct::before, .fish-options button.correct::before { animation:target-hit .35s ease-out; }
 @keyframes target-hit { to { translate:0 -.6em; scale:.2; opacity:.2; } }
 @keyframes uncover { from { opacity:0; transform:translateY(.45rem) scale(.9); } to { opacity:1; transform:none; } }

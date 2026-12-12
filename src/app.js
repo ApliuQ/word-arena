@@ -1401,11 +1401,15 @@ function battle(screen) {
       if (q && q !== ui.question) {
         ui.question = q;
         if (game === 'match') {
-          const {pairs,pairIndex} = engine.state[i];
-          ui.prompt.replaceChildren(...pairs.map((pair,j) => el('span',{
-            class:j === pairIndex ? 'pair-active' : '',hidden:j < pairIndex,
-            'aria-current':j === pairIndex ? 'true' : null,
-          },questionImage(pair.promptImage,pair.prompt))));
+          const {pairs,pairIndex,matchedPairs} = engine.state[i];
+          const focused = ui.prompt.contains(document.activeElement);
+          ui.prompt.replaceChildren(...pairs.map((pair,j) => button(questionImage(pair.promptImage,pair.prompt),() => {
+            engine.selectPair(i,j);
+          },{
+            'data-pair':j,class:j === pairIndex ? 'pair-active' : '',hidden:matchedPairs.has(j),
+            'aria-current':j === pairIndex ? 'true' : null,'aria-pressed':j === pairIndex,
+          })));
+          if (focused && !disabled) ui.prompt.querySelector('.pair-active')?.focus();
         } else ui.prompt.replaceChildren(questionImage(q.promptImage,q.prompt));
         ui.prompt.classList.toggle('picture',q.mode === 'pic2en');
         const isMath = q.word.kind === 'math';
@@ -1445,6 +1449,7 @@ function battle(screen) {
       if (ui.phase !== player.phase || q !== ui.drawnQuestion) {
         ui.phase = player.phase;
         ui.drawnQuestion = q;
+        if (game === 'match') for (const card of ui.prompt.querySelectorAll('[data-pair]')) card.disabled = disabled;
         if (ui.runnerMove) {
           ui.runnerMove.hidden = !player.feedback;
           if (player.feedback) {
