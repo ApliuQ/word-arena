@@ -2651,7 +2651,20 @@ async function check(name,[width,height,mobile],browser) {
         assert.ok(await evaluate(() => [...document.querySelectorAll('.game-lane:first-child .jump-platform:not([hidden])')].every(cell =>
           cell.getBoundingClientRect().width >= 24 && cell.getBoundingClientRect().height >= 32)));
       }
-      if (mode === 'race') assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/答对前进 12%/);
+      if (mode === 'race') {
+        assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/答对前进 12%/);
+        const lane = '.game-lane:first-child';
+        await wait(buttonFor,0,true);
+        await use(lane + ' [data-resource=boost]',controlMethod);
+        await wait(lane => document.querySelector(lane + ' [data-resource=boost][aria-pressed=true]'),lane);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(lane => document.querySelector(lane + ' .resource-guide').textContent.includes('氮气冲刺 · +24%'),lane);
+        await wait(buttonFor,0,true);
+        assert.match(await evaluate(lane => document.querySelector(lane + ' .resource-guide').textContent,lane),/前方弯道 · 氮气 0\/2/);
+        await use(lane + ' [data-resource=drift]',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(lane => document.querySelector(lane + ' .resource-guide').textContent.includes('漂移补氮 · +18%'),lane);
+      }
       if (mode === 'runner') {
         assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/前方：跨栏/);
         assert.match(await evaluate(() => document.querySelector('.side-0 .runner-move').textContent),/前进 1 格/);

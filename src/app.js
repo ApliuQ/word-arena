@@ -945,7 +945,7 @@ function gameBoard(match,engine) {
   const forkLabels = {maze:{supply:'补给 · +1 机会',map:'地图 · 少 1 选项'},
     board:{steady:'稳路 · 2–4 格',fast:'快线 · 1 或 6 格'}};
   const resourceLabels = {snake:{up:'↑ 上',right:'→ 右',down:'↓ 下',left:'← 左'},
-    defense:{tower:'造塔',repair:'修城墙'}};
+    defense:{tower:'造塔',repair:'修城墙'},race:{steady:'稳行',drift:'漂移',boost:'氮气'}};
   const platformLabels = {solid:'石台',bonus:'莲台',cracked:'裂台',finish:'终点'};
   const scenes = engine.state.map((state,i) => {
     const detail = el('span',{class:'game-progress'});
@@ -1072,6 +1072,15 @@ function gameBoard(match,engine) {
         for (const [index,cell] of cells.entries()) {
           cell.classList.toggle('scored',index < progress);
           cell.classList.toggle('wave-current',index === progress);
+        }
+      } else if (mode === 'race') {
+        const text = feedback ? state.raceMove : progress === engine.target ? '到达终点' :
+          (engine.racePlan(i).curve ? '前方弯道' : '前方直道') + ' · 氮气 ' + state.nitro + '/2';
+        if (resourceGuide.textContent !== text) resourceGuide.textContent = text;
+        for (const btn of resourceButtons) {
+          btn.setAttribute('aria-pressed',state.gear === btn.dataset.resource);
+          btn.disabled = phase !== 'answering' || engine.status !== 'fighting' ||
+            (btn.dataset.resource === 'boost' && !state.nitro);
         }
       } else if (mode === 'runner') {
         for (const [index,cell] of cells.entries()) {
