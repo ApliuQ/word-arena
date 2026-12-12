@@ -31,8 +31,31 @@ import {poetryLevels} from '../src/learning/poetry-flight-verses.js';
 import {availableVerses,submitVerse,suggestedVerse} from '../src/learning/poetry-flight-rules.js';
 import {listeningLevels,listeningSignal,stationSignals} from '../src/learning/listening-levels.js';
 import {listeningCues} from '../src/learning/listening-cues.js';
+import {listeningAudio} from '../src/learning/listening-audio.js';
 import {characters,strokeLevels} from '../src/learning/stroke-order-levels.js';
 import {strokeChoices,strokeIssue} from '../src/learning/stroke-order-rules.js';
+
+test('辨音录音无法启动时返回可重试状态，主动停止仍视作取消',async t => {
+  let expire;
+  const timer = t.mock.method(globalThis,'setTimeout',callback => {expire = callback;});
+  const originalAudio = globalThis.AudioContext;
+  globalThis.AudioContext = class {
+    resume() {return new Promise(() => {});}
+  };
+  try {
+    const audio = listeningAudio();
+    const stalled = audio.play(['ship'],false,1);
+    assert.equal(timer.mock.callCount(),1);
+    expire();
+    assert.equal(await stalled,'unavailable');
+    const interrupted = audio.play(['ship'],false,1);
+    audio.stop();
+    assert.equal(await interrupted,'cancelled');
+  } finally {
+    if (originalAudio === undefined) delete globalThis.AudioContext;
+    else globalThis.AudioContext = originalAudio;
+  }
+});
 
 test('描红核对每一笔的先后、方向和折笔，不把短划或反写算成成功',() => {
   const codes = {横:1,竖:2,撇:3,捺:4,竖钩:2,竖折:5,横撇:5,横折:5};
