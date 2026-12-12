@@ -238,6 +238,59 @@ test('打地鼠局时独立于每题时间，暂停不计时，时间到不收�
   assert.equal(tied.summary().winner,null);
 });
 
+test('拔河扎稳能挡一格，猛拉消耗体力，失手会倒滑',() => {
+  const tug = game('tug');
+  tug.selectResource(1,'brace');
+  play(tug,1,200);
+  tug.selectResource(0,'power');
+  play(tug,0,300);
+  assert.equal(tug.pull,-1);
+  assert.equal(tug.state[0].stamina,1);
+  assert.equal(tug.state[1].guard,false);
+  tug.selectResource(0,'power');
+  play(tug,0,400,false);
+  assert.equal(tug.pull,0);
+  assert.equal(tug.state[0].stamina,0);
+  tug.selectResource(0,'power');
+  assert.equal(tug.state[0].tugChoice,'pull');
+  tug.selectResource(0,'brace');
+  play(tug,0,500);
+  assert.equal(tug.state[0].stamina,1);
+  assert.equal(tug.state[0].guard,true);
+});
+
+test('钓鱼深水先咬钩，线松时收竿加三条，失误不会得分',() => {
+  const fish = game('fish');
+  fish.selectResource(0,'deep');
+  play(fish,0,200);
+  assert.deepEqual(fish.fishOptions(0),['slack','reel']);
+  assert.equal(fish.state[0].fishChoice,null);
+  assert.equal(fish.state[0].line,'loose');
+  assert.equal(fish.state[0].progress,0);
+  fish.selectResource(0,'slack');
+  play(fish,0,300);
+  assert.equal(fish.state[0].line,'free');
+  assert.equal(fish.state[0].progress,0);
+  fish.selectResource(0,'deep');
+  play(fish,0,400);
+  play(fish,0,500,false);
+  assert.equal(fish.state[0].line,'free');
+  assert.equal(fish.state[0].progress,0);
+  fish.selectResource(0,'deep');
+  play(fish,0,600);
+  fish.selectResource(0,'reel');
+  play(fish,0,700);
+  assert.equal(fish.state[0].progress,3);
+  fish.rng = () => .1;
+  fish.selectResource(0,'deep');
+  play(fish,0,800);
+  assert.equal(fish.state[0].line,'tight');
+  fish.selectResource(0,'slack');
+  play(fish,0,900);
+  assert.equal(fish.state[0].progress,5);
+  assert.equal(fish.summary().winner,0);
+});
+
 test('飞机、钓鱼和高塔只在答对时增加成绩，并按各自目标结算',() => {
   for (const [mode,target] of [['shoot',6],['fish',5],['stack',8]]) {
     const engine = game(mode);
@@ -402,6 +455,24 @@ test('跑酷连击可以冲刺，错题不倒退到已到达的检查点之前',
   assert.equal(engine.state[0].progress,4);
   for (let i = 0; i < 6; i++) play(engine,0,300 + i);
   assert.equal(engine.summary().winner,0);
+});
+
+test('跑酷看高栏和低门选动作，动作不符会撞栏，稳跑补体力',() => {
+  const runner = game('runner');
+  assert.equal(runner.runnerObstacle(0),'leap');
+  runner.selectResource(0,'leap');
+  play(runner,0,200);
+  assert.equal(runner.state[0].progress,3);
+  assert.equal(runner.runnerObstacle(0),'slide');
+  runner.selectResource(0,'leap');
+  play(runner,0,300);
+  assert.equal(runner.state[0].progress,2);
+  assert.equal(runner.state[0].stamina,0);
+  runner.selectResource(0,'slide');
+  assert.equal(runner.state[0].runChoice,'steady');
+  play(runner,0,400);
+  assert.equal(runner.state[0].stamina,1);
+  assert.equal(runner.state[0].checkpoint,4);
 });
 
 test('塔防答对造塔，挡过五波获胜；错题先消耗塔再损坏城墙',() => {
