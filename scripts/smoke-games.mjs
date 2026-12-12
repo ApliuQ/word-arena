@@ -2335,6 +2335,18 @@ async function checkArenaReview(name,cdp) {
   assert.equal(fixture.exceptionDetails,undefined);
   await use(launch,method);
   await wait(() => document.querySelectorAll('.options button:not(:disabled)').length === 8);
+  assert.ok(await evaluate(() => {
+    const stage = document.querySelector('.duel-screen .battle-content');
+    const actors = stage?.querySelectorAll('.game-board [data-actor]');
+    return actors?.length === 2 && stage.querySelectorAll('.duel-hud [role="meter"]').length === 2 &&
+      stage.querySelectorAll('.fight-grid .question').length === 2;
+  }),'血条、角色与答题区应位于同一个擂台舞台');
+  if (name === 'phone') {
+    assert.ok(await evaluate(() => [...document.querySelectorAll('.duel-screen button')].every(button => {
+      const {width,height} = button.getBoundingClientRect();
+      return !width || (width >= 44 && height >= 44);
+    })),'手机上的可见擂台按钮至少为 44 × 44 px');
+  }
   assert.ok(await evaluate(() => [...document.querySelectorAll('.clock')].every(clock => parseInt(clock.textContent,10) > 10)));
   const miss = async side => {
     const n = await evaluate(side => {

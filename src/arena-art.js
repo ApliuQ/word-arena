@@ -1,4 +1,5 @@
 import {arcadeArt,arcadeMotion,arcadeState} from './arcade-art.js';
+import {drawDuel,duelFinisher,duelPortrait} from './duel-art.js';
 
 const svg = 'http://www.w3.org/2000/svg';
 const group = (x,y,content,mirror = false) =>
@@ -16,9 +17,6 @@ const ripples = '<path d="M22 100h63m25 14h86m80-19h65m53 23h70m67-18h85" fill="
 const flag = '<path d="M0 15v-48" stroke="#ffe9b0" stroke-width="3"/><path d="M0-32h26v18H0" fill="#e7eef7"/><path d="M0-32h9v9H0m9 0h9v9H9m9-18h8v9h-8" fill="#233550"/>';
 
 const art = {
-  arena:() => sun + peaks +
-    '<path d="M0 62 136 78v23H0m640-39L504 78v23h136" fill="#514863"/><path d="M12 65 108 79m522-14-98 14" stroke="#ffcc80" stroke-width="4" stroke-dasharray="2 7"/><ellipse cx="320" cy="113" rx="295" ry="34" fill="#46425b" stroke="#a99bc3" stroke-width="2"/><ellipse cx="320" cy="115" rx="97" ry="20" fill="#292f4a" stroke="#b8a37b" stroke-width="2"/>' +
-    actor(0,144,87,fighter('#ff9962')) + actor(1,496,87,fighter('#68d8f1'),true),
   jump:() => sun + peaks + '<path d="M0 78h640v62H0" fill="#235f75"/>' + ripples +
     [70,153,236,319,402,485,568].map((x,i) => group(x,i%2 ? 104 : 116,lily)).join('') +
     '<path d="M70 97Q114 34 153 89m415 8Q524 34 485 89" fill="none" stroke="#c4f9b4" stroke-width="2" stroke-dasharray="3 5"/>' +
@@ -37,15 +35,17 @@ const art = {
     group(213,105,fish('#e0a564'),true) + group(360,119,fish('#8de2c6')) + group(441,95,fish('#c7a1ef')),
 };
 
-export function arenaArt(mode) {
+export function arenaArt(mode,heroes) {
+  const duel = mode === 'arena';
   const arcade = Object.hasOwn(arcadeArt,mode);
-  const draw = arcade ? arcadeArt[mode] : art[mode];
+  const draw = duel ? () => drawDuel(heroes) : arcade ? arcadeArt[mode] : art[mode];
   if (!draw) return null;
   const stage = document.createElement('div');
   stage.className = 'arena-art art-' + mode + (arcade ? ' arcade-art' : '');
   stage.setAttribute('aria-hidden','true');
   const picture = document.createElementNS(svg,'svg');
-  picture.setAttribute('viewBox','0 0 640 140');
+  picture.setAttribute('viewBox',duel ? '0 0 960 330' : '0 0 640 140');
+  if (duel) picture.setAttribute('preserveAspectRatio','xMidYMax slice');
   picture.innerHTML = draw();
   stage.append(picture);
   const actors = [...picture.querySelectorAll('[data-actor]')];
@@ -87,18 +87,40 @@ export function arenaArt(mode) {
     const own = picture.querySelector('[data-actor="' + side + '"]');
     const other = picture.querySelector('[data-actor="' + (1-side) + '"]');
     const [dx,dy,tint] = arcadeMotion[mode] ?? [];
-    const motion = arcade ? [{transform:'translate(0,0)',opacity:1},
+    const motion = duel && hit ? [{transform:'translate(0,0)'},{offset:.20,transform:`translateX(${-dir * 12}px)`},
+      {offset:.44,transform:`translate(${dir * (type === 'super' ? 105 : 69)}px,-8px)`},{transform:'translate(0,0)'}] :
+      arcade ? [{transform:'translate(0,0)',opacity:1},
       {transform:`translate(${dir * (hit ? dx : -10)}px,${hit ? dy : 5}px)`,opacity:hit && mode === 'balloon' ? .12 : 1},
       {transform:'translate(0,0)',opacity:1}] :
       hit && mode === 'jump' ? [{transform:'translate(0,0)'},{transform:`translate(${dir * 45}px,-30px)`},{transform:'translate(0,0)'}] :
       [{transform:'translateX(0)'},{transform:`translateX(${dir * (hit ? 21 : -9)}px)`},{transform:'translateX(0)'}];
     own?.animate(motion,{duration:350,easing:'ease-out'});
-    if (hit && mode === 'arena') other?.animate([{opacity:1},{opacity:.46},{opacity:1}],{duration:270});
+    if (hit && duel) {
+      other.animate([{transform:'translateX(0)',offset:0},{transform:'translateX(0)',offset:.34},
+        {transform:`translateX(${dir * 14}px)`,filter:'brightness(2.1)',offset:.46},{transform:'translateX(0)'}],
+        {duration:350});
+      if (type === 'super') {
+        stage.querySelector('.duel-cut-in')?.remove();
+        const cut = document.createElement('div');
+        cut.className = 'duel-cut-in';
+        cut.dataset.side = side;
+        cut.style.setProperty('--hero',heroes[side].color);
+        const caption = document.createElement('strong');
+        caption.textContent = duelFinisher(heroes[side]);
+        cut.append(duelPortrait(heroes[side],true,side),caption);
+        stage.append(cut);
+        cut.animate([{opacity:0,transform:`translateX(${-dir * 60}px)`},
+          {opacity:1,transform:'translateX(0)',offset:.16},{opacity:1,offset:.72},{opacity:0}],{duration:720})
+          .finished.then(() => cut.remove());
+      }
+    }
     if (!hit) picture.animate([{translate:'0'},{translate:'-3px'},{translate:'3px'},{translate:'0'}],{duration:230});
     const burst = document.createElement('span');
     burst.className = 'art-burst' + (!hit ? ' art-miss' : '');
+    if (duel && event.shield) burst.classList.add('duel-block');
+    if (duel && heal) burst.classList.add('duel-heal');
     const at = mode === 'shoot' && hit ? 50 : mode === 'race' ? 8 + engine.state[side].progress / engine.target * 79 :
-      hit && mode === 'arena' ? (side ? 23 : 77) : side ? 77 : 23;
+      duel && (hit || heal) ? (side ? 23 : 77) : side ? 77 : 23;
     if (arcade && own) {
       update(engine);
       const bounds = stage.getBoundingClientRect(), target = own.getBoundingClientRect();

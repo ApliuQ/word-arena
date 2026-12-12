@@ -58,6 +58,8 @@ node scripts/smoke-games.mjs /path/to/screenshots
 
 **简介：** 用学科题目展开同屏对战。可以把血条、连击和必杀理解成《街头霸王》式的格斗规则，但这里用答题决定攻防。
 
+**界面参考：** [单词擂台 v2](https://jiegex.com/word-arena-2/) 的同屏舞台与招式演出，以及 Finderchangchang 的 [单词擂台 v1](https://github.com/Finderchangchang/word-arena)（MIT）。本作的城堡、角色和必杀画面皆为原创 SVG，未复制参考站的素材或代码。
+
 **玩法：** 答对攻击，连击提高伤害；攒满能量可放必杀，先击倒对手获胜。题数用完时比较剩余生命，相同则平局。同时作答时不公开答案，错题在结算中查看；轮流作答时只显示当前玩家的题目，读完反馈再交接。限时模式会为长题留出更多阅读时间。电脑档位显示预计作答用时和正确率；单人闯关地图显示三星条件和下一站。
 
 <img src="docs/screenshots/arena.webp" width="360" alt="擂台对战实测游戏画面">
