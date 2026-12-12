@@ -2522,6 +2522,11 @@ async function check(name,[width,height,mobile],browser) {
       const board = mode === 'arena' ? null : mode === 'board' ? '.board-track' : '.game-' + mode;
       const args = '?arena=math&game=' + mode;
       const url = origin + '/?regression=' + mode + '#' + 'battle' + args;
+      if (mode === 'balloon') await evaluate(prefix => {
+        const settings = JSON.parse(localStorage.getItem(prefix + 'settings'));
+        settings.config.questionLimit = 10;
+        localStorage.setItem(prefix + 'settings',JSON.stringify(settings));
+      },prefix);
       await send('Page.navigate',{url});
       await wait((board) => document.querySelector('.screen-battle .battle-content') &&
         (!board || document.querySelector(board)) && !document.querySelector('.side-0 .options button').disabled,board);
@@ -2636,6 +2641,19 @@ async function check(name,[width,height,mobile],browser) {
       await wait(submitted,1,mode);
       if (mode === 'mole' || mode === 'shoot') assert.equal(await evaluate(() =>
         document.querySelector('.side-1 .target-selected').matches('.correct')),true);
+      if (mode === 'mole') {
+        await wait(buttonFor,0,true);
+        await wait(() => document.querySelector('.game-lane:first-child.mole-surfaced'));
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.resource-guide').textContent === '命中 · +2 分');
+      }
+      if (mode === 'shoot') {
+        await wait(buttonFor,0,true);
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('装甲机'));
+        await use('.game-lane:first-child [data-resource=pierce]',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.resource-guide').textContent === '连续击落 · 弹药 0/2');
+      }
       if (mode === 'balloon') {
         assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/\+1（答对）/);
         for (let combo = 2; combo <= 3; combo++) {
@@ -2644,6 +2662,13 @@ async function check(name,[width,height,mobile],browser) {
           await wait(() => document.querySelector('.side-0 .feedback')?.textContent === '答对！');
         }
         assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/4 分 · \+2（连击奖励）/);
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=chain]',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('未入账 3 分'));
+        await wait(buttonFor,0,true);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.game-progress').textContent.includes('9 分 · +5（收下整串）'));
       }
       if (mode === 'jump') {
         const long = '.game-lane:first-child [data-jump=long]';
@@ -2677,6 +2702,21 @@ async function check(name,[width,height,mobile],browser) {
       if (mode === 'runner') {
         assert.match(await evaluate(() => document.querySelector('.game-progress').textContent),/前方：跨栏/);
         assert.match(await evaluate(() => document.querySelector('.side-0 .runner-move').textContent),/前进 1 格/);
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=leap]',controlMethod);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('体力 1/2 · 越障冲刺'));
+      }
+      if (mode === 'fish') {
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=deep]',controlMethod);
+        assert.ok(await perform(0,true,'keyboard'));
+        await wait(() => document.querySelector('.game-progress').textContent.includes('大鱼咬钩'));
+        await wait(buttonFor,0,true);
+        const action = await evaluate(() => document.querySelector('.resource-guide').textContent.includes('线紧') ? 'slack' : 'reel');
+        await use('.game-lane:first-child [data-resource=' + action + ']',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.game-progress').textContent.includes('4 / 5 条鱼'));
       }
       if (mode === 'board') assert.equal(await evaluate(() => document.querySelectorAll('.board-track .board-bonus').length),4);
       if (mode === 'maze') {
@@ -2693,6 +2733,14 @@ async function check(name,[width,height,mobile],browser) {
         await wait(buttonFor,1,true);
         assert.ok(await perform(1,true,'keyboard'));
         await wait(() => document.querySelector('.rope-status')?.textContent.startsWith('反超'));
+        await wait(buttonFor,1,true);
+        await use('.game-lane:nth-child(2) [data-resource=brace]',controlMethod);
+        assert.ok(await perform(1,true,'keyboard'));
+        await wait(() => document.querySelector('.game-lane:nth-child(2) .resource-guide').textContent.includes('已扎稳'));
+        await wait(buttonFor,0,true);
+        await use('.game-lane:first-child [data-resource=power]',controlMethod);
+        assert.ok(await perform(0,true,'touch'));
+        await wait(() => document.querySelector('.resource-guide').textContent.includes('对手扎稳 · 拉动 1 格'));
       }
       assert.equal(await evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),true,'横向溢出');
       await evaluate(() => scrollTo(0,0));
@@ -2714,6 +2762,7 @@ async function check(name,[width,height,mobile],browser) {
         await delay(725);
       }
       await wait(() => document.querySelector('.result-title h2')?.textContent);
+      if (mode === 'balloon') await evaluate((prefix,profile) => localStorage.setItem(prefix + 'settings',profile),prefix,profile);
       if (mode === 'jump') assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.stats:first-child dt')]
         .slice(-2).map(node => node.textContent)),['跳跃步数','剩余命数']);
       if (mode === 'arena') assert.equal(await evaluate(() => window.arenaEndLabel),'按剩余生命判定');
