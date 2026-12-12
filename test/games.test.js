@@ -238,6 +238,56 @@ test('打地鼠局时独立于每题时间，暂停不计时，时间到不收�
   assert.equal(tied.summary().winner,null);
 });
 
+test('地鼠冒头只增加命中分数，不锁住伏地时的正确答案',() => {
+  const mole = game('mole');
+  play(mole,0,200);
+  assert.equal(mole.state[0].progress,1);
+  play(mole,0,1120);
+  assert.equal(mole.state[0].progress,3);
+  assert.equal(mole.state[0].molePoints,2);
+  play(mole,0,2200,false);
+  assert.equal(mole.state[0].progress,3);
+});
+
+test('飞机根据机型用不同弹药，打错武器会耗弹但不算学科错题',() => {
+  const shoot = game('shoot');
+  assert.equal(shoot.flightTarget(0),'light');
+  shoot.selectResource(0,'pierce');
+  play(shoot,0,200);
+  assert.equal(shoot.state[0].progress,0);
+  assert.equal(shoot.state[0].ammo,0);
+  assert.equal(shoot.players[0].correct,1);
+  play(shoot,0,300);
+  assert.equal(shoot.flightTarget(0),'armor');
+  play(shoot,0,400,false);
+  assert.equal(shoot.state[0].ammo,1);
+  const armor = game('shoot');
+  play(armor,0,200);
+  armor.selectResource(0,'pierce');
+  play(armor,0,300);
+  assert.equal(armor.state[0].progress,3);
+  assert.equal(armor.state[0].ammo,0);
+  const light = game('shoot');
+  light.selectResource(0,'burst');
+  play(light,0,200);
+  assert.equal(light.state[0].progress,2);
+});
+
+test('气球串分未入账不计入胜负，答错散串，稳爆可收下整串',() => {
+  const balloon = game('balloon');
+  balloon.selectResource(0,'chain');
+  play(balloon,0,200);
+  assert.equal(balloon.state[0].pending,2);
+  assert.equal(balloon.score(0),0);
+  play(balloon,0,300,false);
+  assert.equal(balloon.state[0].pending,0);
+  balloon.selectResource(0,'chain');
+  play(balloon,0,400);
+  play(balloon,0,500);
+  assert.equal(balloon.state[0].pending,0);
+  assert.equal(balloon.score(0),3);
+});
+
 test('拔河扎稳能挡一格，猛拉消耗体力，失手会倒滑',() => {
   const tug = game('tug');
   tug.selectResource(1,'brace');

@@ -947,7 +947,8 @@ function gameBoard(match,engine) {
   const resourceLabels = {snake:{up:'↑ 上',right:'→ 右',down:'↓ 下',left:'← 左'},
     defense:{tower:'造塔',repair:'修城墙'},race:{steady:'稳行',drift:'漂移',boost:'氮气'},
     tug:{pull:'稳拉',power:'猛拉',brace:'扎稳'},fish:{shallow:'浅水',deep:'深水',slack:'放线',reel:'收竿'},
-    runner:{steady:'稳跑',leap:'跳跃',slide:'滑铲'}};
+    runner:{steady:'稳跑',leap:'跳跃',slide:'滑铲'},
+    shoot:{single:'单发',burst:'连射',pierce:'穿甲'},balloon:{bank:'稳爆',chain:'攒串'}};
   const platformLabels = {solid:'石台',bonus:'莲台',cracked:'裂台',finish:'终点'};
   const scenes = engine.state.map((state,i) => {
     const detail = el('span',{class:'game-progress'});
@@ -978,7 +979,7 @@ function gameBoard(match,engine) {
     const fork = forkButtons.length ? el('div',{class:'route-fork',hidden:true},forkButtons) : null;
     const resourceButtons = manual ? Object.entries(resourceLabels[mode] ?? {}).map(([choice,label]) =>
       button(label,() => engine.selectResource(i,choice),{'data-resource':choice})) : [];
-    const resourceGuide = Object.hasOwn(resourceLabels,mode) ? el('small',{class:'resource-guide'}) : null;
+    const resourceGuide = Object.hasOwn(resourceLabels,mode) || mode === 'mole' ? el('small',{class:'resource-guide'}) : null;
     for (const cell of cells) field.append(cell);
     if (mode === 'race') field.append(marker);
     return {state,detail,field,cells,marker,stackGuide,stackChoices,manual,fork,forkButtons,resourceButtons,resourceGuide,
@@ -1015,15 +1016,14 @@ function gameBoard(match,engine) {
       rope.classList.toggle('rope-highlight',point || engine.tugReversal);
       if (ropeStatus.textContent !== text) ropeStatus.textContent = text;
     }
-    for (const [i,{state,detail,cells,marker,stackGuide,stackChoices,manual,fork,forkButtons,resourceButtons,resourceGuide,
+    for (const [i,{state,detail,cells,marker,stackGuide,stackChoices,manual,fork,forkButtons,resourceButtons,resourceGuide,panel,
       jumpControls,jumpStatus,score}] of scenes.entries()) {
       const {progress,lives,opened} = state;
       const {phase,feedback} = engine.players[i];
       if (score && score.lastElementChild.textContent !== String(progress)) score.lastElementChild.textContent = progress;
       detail.textContent = mode === 'snake' ? (progress + 1) + ' / ' + (engine.target + 1) + ' 节' :
         mode === 'defense' ? '已守住 ' + progress + ' / ' + engine.target + ' 波 · 塔 ' + state.towers + ' · 城墙 ' + lives + ' / 3' :
-        mode === 'balloon' ? progress + ' 分' + (engine.players[i].feedback?.correct ?
-          engine.players[i].combo >= 3 ? ' · +2（连击奖励）' : ' · +1（答对）' : '') :
+        mode === 'balloon' ? progress + ' 分' + (feedback ? ' · ' + state.popMove : '') :
         mode === 'jump' ? progress + ' / ' + engine.target + ' 步 · ' + lives + ' 条命' :
         mode === 'maze' ? progress + ' / ' + engine.target + ' 路口 · 剩余 ' + lives + ' 次机会' +
           (progress === 2 && state.mazeRoute === 'map' ? ' · 地图排除一项' : '') :
@@ -1041,6 +1041,25 @@ function gameBoard(match,engine) {
         for (const btn of forkButtons) {
           btn.setAttribute('aria-pressed',state.forkChoice === btn.dataset.fork);
           btn.disabled = phase !== 'answering' || engine.status !== 'fighting';
+        }
+      }
+      if (mode === 'mole') {
+        const surfaced = phase === 'answering' && engine.status === 'fighting' && engine.moleSurfaced(i,now);
+        panel.classList.toggle('mole-surfaced',surfaced);
+        const text = feedback?.correct ? '命中 · +' + state.molePoints + ' 分' :
+          surfaced ? '冒头！命中 +2 分' : '伏地 · 命中 +1 分';
+        if (resourceGuide.textContent !== text) resourceGuide.textContent = text;
+      }
+      if (mode === 'shoot' || mode === 'balloon') {
+        const shooting = mode === 'shoot';
+        const text = shooting ? (feedback ? state.shotMove : engine.flightTarget(i) === 'armor' ? '装甲机' : '轻型机') +
+          ' · 弹药 ' + state.ammo + '/2' :
+          '未入账 ' + state.pending + ' 分' + (feedback?.correct ? '' : ' · 只比入账分');
+        if (resourceGuide.textContent !== text) resourceGuide.textContent = text;
+        for (const btn of resourceButtons) {
+          btn.setAttribute('aria-pressed',(shooting ? state.shot : state.pop) === btn.dataset.resource);
+          btn.disabled = engine.status !== 'fighting' || phase !== 'answering' ||
+            shooting && state.ammo < 2 && btn.dataset.resource !== 'single';
         }
       }
       if (mode === 'tug' || mode === 'fish' || mode === 'runner') {
@@ -1608,7 +1627,7 @@ function result(screen) {
   const stars = campaign ? earnedStars(summary,match.config.maxHp) : 0;
   const title = match.kind === 'warmup' ? '热身完成' :
     summary.winner === null ? '平局' : match.kind === 'human' ? match.names[summary.winner] + ' 获胜' : won ? '你赢了' : '惜败';
-  const metric = {jump:'跳跃步数',dig:'找到宝石',tug:'拉旗格数',mole:'命中次数',race:'赛程进度',shoot:'击落数',
+  const metric = {jump:'跳跃步数',dig:'找到宝石',tug:'拉旗格数',mole:'得分',race:'赛程进度',shoot:'击落数',
     maze:'通过路口',stack:'叠塔层数',fish:'钓鱼条数',blitz:'得分',match:'配对组数',board:'前进格数',
     balloon:'得分',snake:'蛇身节数',runner:'前进格数',defense:'守住波数'};
   const stats = player => [
