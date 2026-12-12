@@ -39,19 +39,23 @@ export function listeningAudio() {
     });
   }
 
-  async function prepare() {
+  async function prepare(signal) {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
     context ??= new Audio();
     await context.resume();
-    buffer ??= fetch(url).then(response => {
+    signal.throwIfAborted();
+    if (!buffer) {
+      const response = await fetch(url,{signal});
       if (!response.ok) throw Error('Audio unavailable');
-      return response.arrayBuffer();
-    }).then(bytes => context.decodeAudioData(bytes)).catch(error => {buffer = null; throw error;});
+      const decoded = await context.decodeAudioData(await response.arrayBuffer());
+      signal.throwIfAborted();
+      buffer = decoded;
+    }
     return buffer;
   }
 
   async function recorded(lines,slow,volume,signal) {
-    const audio = await prepare();
+    const audio = await prepare(signal);
     signal.throwIfAborted();
     return new Promise((resolve,reject) => {
       const sources = [];
@@ -94,7 +98,23 @@ export function listeningAudio() {
         catch {signal.throwIfAborted(); useSystem = false;}
       }
       useSystem = false;
-      await recorded(lines,slow,volume,signal);
+      const deadline = new AbortController();
+      const recording = AbortSignal.any([signal,deadline.signal]);
+      const duration = lines.reduce((total,line) => total + listeningCues[line][Number(slow)][1] + .22,0);
+      const timeout = setTimeout(() => deadline.abort(),4000 + duration * 1000);
+      let cancel;
+      try {
+        await Promise.race([
+          new Promise((_,reject) => {
+            cancel = () => reject(recording.reason);
+            recording.addEventListener('abort',cancel,{once:true});
+          }),
+          recorded(lines,slow,volume,recording),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+        recording.removeEventListener('abort',cancel);
+      }
       return 'recorded';
     } catch {
       return signal.aborted ? 'cancelled' : 'unavailable';

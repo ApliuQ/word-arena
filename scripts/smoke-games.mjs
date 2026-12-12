@@ -1779,7 +1779,11 @@ async function checkListening(name,cdp,override) {
   const feedback = () => document.querySelector('.listening-feedback')?.textContent;
   const playSignal = async () => {
     await use(start,method);
-    await wait(() => document.querySelector('.listening-status')?.textContent.includes('选择频道'));
+    const outcome = await wait(() => {
+      const message = document.querySelector('.listening-status')?.textContent;
+      return /选择频道|声音未能播放|播放已停止/.test(message) ? message : null;
+    });
+    assert.match(outcome,/选择频道/);
   };
   const select = async n => {
     if (method === 'touch') {await use(choice(n),method); return;}
